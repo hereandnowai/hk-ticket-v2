@@ -1,0 +1,101 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  ENGINEER
+  CLIENT
+}
+
+enum TicketStatus {
+  NEW
+  ASSIGNED
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PAID
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  name         String
+  phone        String?
+  passwordHash String
+  role         Role     @default(CLIENT)
+  fcmToken     String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  createdTickets  Ticket[]          @relation("CreatedBy")
+  assignedTickets Ticket[]          @relation("AssignedTo")
+  statusLogs      TicketStatusLog[]
+  notifications   Notification[]
+}
+
+model Ticket {
+  id                         String            @id @default(uuid())
+  title                      String
+  description                String
+  status                     TicketStatus      @default(NEW)
+  estimatedCost             Float?
+  estimateDisclaimerAccepted Boolean           @default(false)
+  createdById                String
+  createdBy                  User              @relation("CreatedBy", fields: [createdById], references: [id])
+  assignedEngineerId         String?
+  assignedTo                 User?             @relation("AssignedTo", fields: [assignedEngineerId], references: [id])
+  createdAt                  DateTime          @default(now())
+  updatedAt                  DateTime          @updatedAt
+  statusLogs                 TicketStatusLog[]
+  invoice                    Invoice?
+  notifications              Notification[]
+}
+
+model TicketStatusLog {
+  id          String       @id @default(uuid())
+  ticketId    String
+  ticket      Ticket       @relation(fields: [ticketId], references: [id])
+  status      TicketStatus
+  changedById String
+  changedBy   User         @relation(fields: [changedById], references: [id])
+  note        String?
+  createdAt   DateTime     @default(now())
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  title     String
+  message   String
+  ticketId  String?
+  ticket    Ticket?  @relation(fields: [ticketId], references: [id])
+  createdAt DateTime @default(now())
+  readAt    DateTime?
+}
+
+model Invoice {
+  id        String        @id @default(uuid())
+  ticketId  String        @unique
+  ticket    Ticket        @relation(fields: [ticketId], references: [id])
+  amount    Float
+  status    InvoiceStatus @default(DRAFT)
+  issuedAt  DateTime?
+  paidAt    DateTime?
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+}
